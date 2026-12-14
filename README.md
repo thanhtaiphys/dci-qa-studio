@@ -7,11 +7,12 @@
 
 **Offline-first, vendor-neutral Radiotherapy Patient-Specific QA (PSQA) workstation** for computing **2D/3D Signed Continuous Gamma Index** (AAPM TG-218; Wendling *et al.* 2007), **Linear-Time Dose Congruency Index (DCI)** (Kuperman & Altundal, *Med. Phys.* 2025), and **Anatomy-Aware Per-Structure `RTSTRUCT` DVH & QA Analytics** across **DICOM RT, IBA Dosimetry, PTW-Freiburg, Sun Nuclear Corporation, and ScandiDos Delta4**.
 
-> **Deploy a 24/7 Cloud Test Instance in 1 Click:**
+> ### 🌐 Try Live Now (100% Browser-Local · Zero Upload · Instant Load)
+> **Open directly in your browser:** **[https://thanhtaiduong.com/dci-qa-studio/](https://thanhtaiduong.com/dci-qa-studio/)**
 >
-> [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/thanhtaiphys/dci-qa-studio)
+> All DICOM RT (`RTDOSE`/`RTPLAN`/`RTSTRUCT`/`RTIMAGE`), IBA, PTW, Sun Nuclear, and ScandiDos Delta4 parsing and Signed 2D/3D Gamma + Linear DCI calculations run **100% locally inside your browser RAM** — zero files ever leave your computer, zero server sleep, zero login required.
 >
-> *(Or duplicate this repository into a free Docker Space on **Hugging Face Spaces** — 2 vCPU / 16 GB RAM free, port `7860` preconfigured in [`Dockerfile`](Dockerfile).)*
+> *(Need multi-core LLVM Numba JIT, compressed DICOM, or large CLI batch cohorts? Install the local Python package below or run via [`Dockerfile`](Dockerfile).)*
 
 ---
 

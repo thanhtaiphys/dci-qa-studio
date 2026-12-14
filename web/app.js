@@ -730,17 +730,25 @@
       `Ref=${fmt(d1, 3)} Gy | Eval=${fmt(d2, 3)} Gy | ΔD=${fmt(df, 2)}% | ${state.gammaMode === "signed" ? "±γ" : "γ"}=${fmt(gm, 3)}`;
   }
 
-  // ---------- API Calls ----------
+  // ---------- API Calls (Dual-Mode: Local FastAPI/Numba OR 100% Browser-Local Engine) ----------
+  const _yieldFrame = () => new Promise((r) => setTimeout(r, 16));
+
   async function runDemo(presetId) {
     state.lastPreset = presetId;
     const btn = $("runAnalysisBtn"); btn.disabled = true;
     setStatus(`Computing ${presetId}...`);
     try {
-      const fd = new FormData();
-      fd.append("config_json", JSON.stringify(collectConfig()));
-      const r = await fetch(`/api/demo/${encodeURIComponent(presetId)}`, { method: "POST", body: fd });
-      const body = await r.json();
-      if (!r.ok) throw new Error(body.detail || "Demo failed");
+      let body;
+      if (state.useLocal) {
+        await _yieldFrame();
+        body = window.DCIQALocalEngine.runDemo(presetId, collectConfig());
+      } else {
+        const fd = new FormData();
+        fd.append("config_json", JSON.stringify(collectConfig()));
+        const r = await fetch(`/api/demo/${encodeURIComponent(presetId)}`, { method: "POST", body: fd });
+        body = await r.json();
+        if (!r.ok) throw new Error(body.detail || "Demo failed");
+      }
       renderResult(body);
       setStatus(`Done: ${body.case_id} (${body.analysis_ndim}D) · γ ${body.primary_gamma.elapsed_ms} ms + DCI ${body.primary_dci.elapsed_ms} ms.`);
     } catch (err) { setStatus(err.message, true); }
@@ -758,16 +766,28 @@
     const btn = $("runAnalysisBtn"); btn.disabled = true;
     setStatus("Parsing vendor files and computing Signed Gamma + DCI...");
     try {
-      const fd = new FormData();
-      for (const f of rtdFiles) fd.append("rtdose_files", f);
-      for (const f of measFiles) fd.append("measurement_files", f);
-      if (rtpFiles?.length) fd.append("rtplan_file", rtpFiles[0]);
-      if (rtsFiles?.length) fd.append("rtstruct_file", rtsFiles[0]);
-      fd.append("case_id", $("caseIdInput").value || "PSQA_Case");
-      fd.append("config_json", JSON.stringify(collectConfig()));
-      const r = await fetch("/api/analyze", { method: "POST", body: fd });
-      const body = await r.json();
-      if (!r.ok) throw new Error(body.detail || "Analysis failed");
+      let body;
+      if (state.useLocal) {
+        await _yieldFrame();
+        body = await window.DCIQALocalEngine.analyzeFiles(
+          rtdFiles, measFiles,
+          rtpFiles?.length ? rtpFiles[0] : null,
+          rtsFiles?.length ? rtsFiles[0] : null,
+          $("caseIdInput").value || "PSQA_Case",
+          collectConfig(),
+        );
+      } else {
+        const fd = new FormData();
+        for (const f of rtdFiles) fd.append("rtdose_files", f);
+        for (const f of measFiles) fd.append("measurement_files", f);
+        if (rtpFiles?.length) fd.append("rtplan_file", rtpFiles[0]);
+        if (rtsFiles?.length) fd.append("rtstruct_file", rtsFiles[0]);
+        fd.append("case_id", $("caseIdInput").value || "PSQA_Case");
+        fd.append("config_json", JSON.stringify(collectConfig()));
+        const r = await fetch("/api/analyze", { method: "POST", body: fd });
+        body = await r.json();
+        if (!r.ok) throw new Error(body.detail || "Analysis failed");
+      }
       state.lastPreset = null;
       renderResult(body);
       setStatus(`Done: ${body.case_id} (${body.analysis_ndim}D) · γ ${body.primary_gamma.elapsed_ms} ms + DCI ${body.primary_dci.elapsed_ms} ms.`);
@@ -778,10 +798,16 @@
   async function runBatchCohort() {
     const btn = $("btnRunBatchDemo"); btn.disabled = true; btn.textContent = "Running Cohort...";
     try {
-      const fd = new FormData();
-      fd.append("config_json", JSON.stringify(collectConfig()));
-      const r = await fetch("/api/batch-demo", { method: "POST", body: fd });
-      const body = await r.json();
+      let body;
+      if (state.useLocal) {
+        await _yieldFrame();
+        body = window.DCIQALocalEngine.runBatchDemo(collectConfig());
+      } else {
+        const fd = new FormData();
+        fd.append("config_json", JSON.stringify(collectConfig()));
+        const r = await fetch("/api/batch-demo", { method: "POST", body: fd });
+        body = await r.json();
+      }
       const tbody = $("tblBatch").querySelector("tbody");
       tbody.innerHTML = (body.cases || []).map((c) => {
         const pcls = c.gpr_pct >= 95 ? "pill-ok" : c.gpr_pct >= 90 ? "pill-warn" : "pill-fail";
@@ -807,11 +833,16 @@
 
   async function fetchSlice(plane, index = null) {
     if (!state.sessionId) return;
-    const q = new URLSearchParams({ plane });
-    if (index !== null) q.set("index", String(index));
-    const r = await fetch(`/api/session/${state.sessionId}/slice?${q.toString()}`);
-    if (!r.ok) return;
-    const sl = await r.json();
+    let sl;
+    if (state.useLocal) {
+      sl = window.DCIQALocalEngine.getSlice(state.sessionId, plane, index);
+    } else {
+      const q = new URLSearchParams({ plane });
+      if (index !== null) q.set("index", String(index));
+      const r = await fetch(`/api/session/${state.sessionId}/slice?${q.toString()}`);
+      if (!r.ok) return;
+      sl = await r.json();
+    }
     state.slice = sl; state.activePlane = sl.plane;
     state.crossRow = Math.min(state.crossRow ?? Math.floor(sl.shape[0] / 2), sl.shape[0] - 1);
     state.crossCol = Math.min(state.crossCol ?? Math.floor(sl.shape[1] / 2), sl.shape[1] - 1);
@@ -985,20 +1016,45 @@
       renderProfileChart(); renderGammaHistogram(); renderDvhChart();
     });
 
-    const dl = (fmtName) => { if (state.sessionId) window.location.href = `/api/session/${state.sessionId}/export/${fmtName}`; };
+    const dl = (fmtName) => {
+      if (!state.sessionId) return;
+      if (state.useLocal) window.DCIQALocalEngine.exportSession(state.sessionId, fmtName);
+      else window.location.href = `/api/session/${state.sessionId}/export/${fmtName}`;
+    };
     $("btnExportPdf").addEventListener("click", () => dl("pdf"));
     $("btnExportXlsx").addEventListener("click", () => dl("xlsx"));
     $("btnExportCsv").addEventListener("click", () => dl("csv"));
     $("btnExportJson").addEventListener("click", () => dl("json"));
 
-    try {
-      const hr = await fetch("/api/health");
-      const h = await hr.json();
-      $("engineBadge").textContent = h.numba_accelerated ? "Offline · Numba JIT" : "Offline";
-      $("tblFormats").querySelector("tbody").innerHTML = (h.supported_formats || []).map((f) => `
-        <tr><td><strong>${f.vendor}</strong></td><td style="text-align:left;white-space:normal">${f.formats}</td><td><code>${f.extensions}</code></td></tr>
-      `).join("");
-    } catch (err) { setStatus("Backend check failed: " + err.message, true); }
+    // Auto-detect FastAPI backend vs 100% Browser-Local GitHub Pages static mode (zero 404 noise on static hosts!)
+    const staticHost = window.location.protocol === "file:" || /(github\.io|thanhtaiduong\.com)$/i.test(window.location.hostname);
+    let h = null;
+    if (!staticHost) {
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 1200);
+        const hr = await fetch("/api/health", { signal: ctrl.signal });
+        clearTimeout(tm);
+        if (hr.ok) {
+          const j = await hr.json();
+          if (j && j.status === "ok") h = j;
+        }
+      } catch (_) { h = null; }
+    }
+    if (h) {
+      state.useLocal = false;
+      $("engineBadge").textContent = h.numba_accelerated ? "Offline · Numba JIT" : "Offline · Python";
+    } else if (window.DCIQALocalEngine) {
+      state.useLocal = true;
+      h = window.DCIQALocalEngine.health();
+      $("engineBadge").textContent = "Browser-Local · Zero Upload";
+    } else {
+      setStatus("Engine failed to initialize.", true);
+      return;
+    }
+    $("tblFormats").querySelector("tbody").innerHTML = (h.supported_formats || []).map((f) => `
+      <tr><td><strong>${f.vendor}</strong></td><td style="text-align:left;white-space:normal">${f.formats}</td><td><code>${f.extensions}</code></td></tr>
+    `).join("");
 
     await runDemo("vmat_3d_dicom");
   }

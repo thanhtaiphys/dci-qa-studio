@@ -362,3 +362,13 @@ def serve_index():
     if not idx.is_file():
         raise HTTPException(status_code=500, detail="Web UI assets not found.")
     return FileResponse(str(idx))
+
+
+@app.get("/{asset_name}")
+def serve_root_web_asset(asset_name: str):
+    """Serve relative web assets (styles.css, app.js, local_engine.js) cleanly for FastAPI + static Pages parity."""
+    if asset_name in {"styles.css", "app.js", "local_engine.js"}:
+        p = WEB_DIR / asset_name
+        if p.is_file():
+            return FileResponse(str(p))
+    raise HTTPException(status_code=404, detail="Not found")
