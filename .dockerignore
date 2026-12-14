@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+bin/
+docs/
+tests/
+sample_test_output/
+Share_Public_Link.bat
+Launch_DCI_QA_Studio.bat
+.git/

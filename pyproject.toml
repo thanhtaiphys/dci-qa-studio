@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dci-qa-studio"
+version = "2.0.0"
+description = "Offline-first multi-vendor Radiotherapy Patient-Specific QA workstation for 2D/3D Signed Continuous Gamma Index, Linear Dose Congruency Index (DCI), and per-ROI RTSTRUCT DVH analysis across DICOM RTDOSE/RTPLAN/RTSTRUCT/RTIMAGE, IBA, PTW, Sun Nuclear, and ScandiDos Delta4 formats."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Thanh Tai Duong", email = "dttai@ntt.edu.vn" },
+  { name = "James C. L. Chow", email = "James.Chow@uhn.ca" },
+]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.11",
+  "pandas>=2.0",
+  "pydicom>=2.4",
+  "numba>=0.59",
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "python-multipart>=0.0.9",
+  "matplotlib>=3.8",
+  "reportlab>=4.0",
+  "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+dci-qa-studio = "dci_qa_studio.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dci_qa_studio*"]

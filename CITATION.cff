@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use DCI-QA Studio in academic research or secondary verification workflows, please cite this software."
+title: "DCI-QA Studio: Multi-Vendor Radiotherapy Patient-Specific QA Workstation for Signed 2D/3D Gamma Index, Linear Dose Congruency Index (DCI), and RTSTRUCT DVH Evaluation"
+version: "2.0.0"
+date-released: "2026-12-14"
+license: MIT
+repository-code: "https://github.com/thanhtaiphys/dci-qa-studio"
+authors:
+  - family-names: Duong
+    given-names: Thanh Tai
+    affiliation: "Department of Medical Physics, Faculty of Medicine, Nguyen Tat Thanh University, Ho Chi Minh City, Viet Nam"
+    email: dttai@ntt.edu.vn
+  - family-names: Chow
+    given-names: James C. L.
+    affiliation: "Department of Radiation Oncology, University of Toronto & Radiation Medicine Program, Princess Margaret Cancer Centre, University Health Network, Toronto, ON, Canada"
+    email: James.Chow@uhn.ca
+keywords:
+  - radiotherapy
+  - patient-specific quality assurance
+  - gamma index
+  - dose congruency index
+  - medical physics
+  - DICOM RT
+  - IMRT
+  - VMAT

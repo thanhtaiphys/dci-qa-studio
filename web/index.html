@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DCI-QA Studio v2.0 Pro — Multi-Vendor Radiotherapy Gamma &amp; DCI Workstation</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5cad'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='Arial' font-weight='700' font-size='13'%3E%CE%B3/D%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- TOP CLINICAL COCKPIT HEADER -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="btn-icon" id="drawerToggle" title="Collapse / Expand Input Panel">◀ Controls</button>
+      <div class="brand-mark" aria-hidden="true">γ/D</div>
+      <div>
+        <h1>DCI-QA Studio <span class="ver-pill">v2.0 Pro</span></h1>
+        <p class="subtitle">Multi-Vendor PSQA · Signed γ · DCI · RTSTRUCT</p>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <div class="protocol-ribbon" role="group" aria-label="Quick Clinical QA Protocols">
+        <span class="ribbon-lbl">Protocol:</span>
+        <button type="button" class="proto-btn active" data-dd="3.0" data-dta="2.0" data-th="10">TG-218 3%/2mm</button>
+        <button type="button" class="proto-btn" data-dd="2.0" data-dta="1.0" data-th="10">SBRT 2%/1mm</button>
+        <button type="button" class="proto-btn" data-dd="2.0" data-dta="2.0" data-th="10">Strict 2%/2mm</button>
+        <button type="button" class="proto-btn" data-dd="3.0" data-dta="3.0" data-th="10">Legacy 3%/3mm</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="verdict-pill verdict-idle" id="topVerdictPill">READY</span>
+      <span class="badge badge-offline" id="engineBadge">Offline · Numba</span>
+      <button type="button" class="btn-ghost" id="themeToggle">Dark Mode</button>
+    </div>
+  </header>
+
+  <div class="disclaimer-bar" role="note">
+    <strong>Non-Clinical Research &amp; Secondary Verification Notice:</strong>
+    100% local workstation execution (zero cloud upload, PHI-safe DICOM allowlist). Verified AAPM TG-218 Continuous Signed Gamma &amp; Kuperman–Altundal (2025) DCI research software — <strong>not</strong> FDA/CE cleared to replace commissioned clinical QA platforms.
+  </div>
+
+  <div class="workspace-shell" id="workspaceShell">
+    <!-- COLLAPSIBLE LEFT CONTROL DRAWER -->
+    <aside class="control-rail" id="controlRail" aria-label="Inputs and Calculation Controls">
+      <section class="panel">
+        <div class="panel-hdr"><h2>1. Zero-PHI Multi-Vendor Demos</h2></div>
+        <div class="demo-grid">
+          <button type="button" class="demo-btn" data-demo="iba_2d_passing">
+            <span class="demo-tag">IBA 2D</span><span>MatriXX Pass</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo="mapcheck_2d_focal">
+            <span class="demo-tag tag-warn">SNC 2D</span><span>MapCHECK +14%</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo="ptw_mcc_2d_drift">
+            <span class="demo-tag tag-info">PTW 2D</span><span>OCTAVIUS Drift</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo="vmat_3d_dicom">
+            <span class="demo-tag tag-3d">3D + ROI</span><span>VMAT + RTSTRUCT</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-hdr"><h2>2. Multi-Vendor Clinical Inputs</h2></div>
+        <div class="field-row">
+          <label for="caseIdInput">Case ID (De-identified)</label>
+          <input id="caseIdInput" type="text" value="PSQA_Case_001" />
+        </div>
+
+        <div class="drop-zone" id="dropRtdose" data-target="rtdoseInput">
+          <input id="rtdoseInput" type="file" multiple accept=".dcm,.ima,.zip,.csv,.opg,.mcc,.txt,.snc,.acm,.npz,.npy" />
+          <div class="drop-title">RTDOSE / TPS Dose <span class="req">*</span></div>
+          <div class="drop-hint">DICOM RTDOSE (2D/3D, multi-beam auto-sum), ZIP, IBA/PTW/SNC/Delta4</div>
+          <div class="drop-status" id="rtdoseStatus">No file selected</div>
+        </div>
+
+        <div class="drop-zone" id="dropMeas" data-target="measInput">
+          <input id="measInput" type="file" multiple accept=".dcm,.ima,.zip,.csv,.opg,.asc,.mcc,.xcc,.txt,.snc,.acm,.npz,.npy" />
+          <div class="drop-title">Measurement File(s) <span class="req">*</span></div>
+          <div class="drop-hint">IBA (.csv/.opg), PTW (.mcc/.xcc), SNC (.txt/.snc/.acm), Delta4, EPID</div>
+          <div class="drop-status" id="measStatus">No file selected</div>
+        </div>
+
+        <div class="param-grid-2">
+          <div class="drop-zone drop-compact" id="dropRtplan" data-target="rtplanInput">
+            <input id="rtplanInput" type="file" accept=".dcm,.ima,.zip" />
+            <div class="drop-title">RTPLAN <span class="opt">(Opt.)</span></div>
+            <div class="drop-status" id="rtplanStatus">None</div>
+          </div>
+          <div class="drop-zone drop-compact" id="dropRtstruct" data-target="rtstructInput">
+            <input id="rtstructInput" type="file" accept=".dcm,.ima,.zip" />
+            <div class="drop-title">RTSTRUCT <span class="opt">(Opt.)</span></div>
+            <div class="drop-status" id="rtstructStatus">None</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-hdr"><h2>3. Physics &amp; Geometry Controls</h2></div>
+
+        <div class="sub-group-title">Gamma Index (0.10 mm 2D / OTF 3D)</div>
+        <div class="param-grid-2">
+          <div class="field-row"><label for="ddPct">ΔD (%)</label><input id="ddPct" type="number" step="0.5" min="0.5" max="10" value="3.0" /></div>
+          <div class="field-row"><label for="dtaMm">Δd (mm)</label><input id="dtaMm" type="number" step="0.5" min="0.5" max="10" value="2.0" /></div>
+          <div class="field-row"><label for="threshPct">Threshold (%)</label><input id="threshPct" type="number" step="1" min="1" max="50" value="10" /></div>
+          <div class="field-row">
+            <label for="globalNorm">Normalization</label>
+            <select id="globalNorm"><option value="true" selected>Global (TG-218)</option><option value="false">Local</option></select>
+          </div>
+          <div class="field-row">
+            <label for="refRole">Reference</label>
+            <select id="refRole"><option value="measurement" selected>Measurement</option><option value="rtdose">RTDOSE (TPS)</option></select>
+          </div>
+          <div class="field-row">
+            <label for="interp3d">3D Sub-Voxel k</label>
+            <select id="interp3d"><option value="5" selected>k = 5 (OTF)</option><option value="3">k = 3</option><option value="1">k = 1</option></select>
+          </div>
+        </div>
+
+        <div class="sub-group-title">Dose Congruency Index (DCI)</div>
+        <div class="param-grid-2">
+          <div class="field-row">
+            <label for="dciDelta">Tolerance δD</label>
+            <select id="dciDelta">
+              <option value="0.5">0.5%</option><option value="1.0">1.0%</option><option value="1.5">1.5%</option>
+              <option value="2.0" selected>2.0% (Primary)</option><option value="2.5">2.5%</option><option value="3.0">3.0%</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="dciForm">Formulation</label>
+            <select id="dciForm">
+              <option value="asymmetric" selected>Asymmetric (Eq. 1)</option>
+              <option value="symmetric">Symmetric (Eq. 2)</option>
+              <option value="reversed">Reversed Ref.</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="dciHigh">Upper D_high</label>
+            <select id="dciHigh">
+              <option value="95" selected>95% (Default)</option>
+              <option value="98">98% (Hot-spot safe)</option>
+              <option value="99">99% (3D Overdose)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="doseNormMode">Dose Scaling</label>
+            <select id="doseNormMode">
+              <option value="absolute" selected>Absolute (Gy)</option>
+              <option value="global_max">Global Max</option>
+              <option value="isocenter">Center ROI</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sub-group-title">Orientation, Slicing &amp; Setup Shift</div>
+        <div class="orient-toolbar" role="group" aria-label="Detector Orientation Quick Controls">
+          <button type="button" class="mini-toggle" id="btnFlipX" title="Flip Measurement X">Flip X</button>
+          <button type="button" class="mini-toggle" id="btnFlipY" title="Flip Measurement Y">Flip Y</button>
+          <button type="button" class="mini-toggle" id="btnRot90" title="Rotate 90 deg CCW">Rot 90° (<span id="rot90Lbl">0°</span>)</button>
+          <button type="button" class="mini-toggle" id="btnResetGeom" title="Reset Shifts and Flips">Reset</button>
+        </div>
+        <div class="param-grid-2">
+          <div class="field-row">
+            <label for="slicePlane">3D→2D Plane</label>
+            <select id="slicePlane">
+              <option value="coronal" selected>Coronal (XZ)</option>
+              <option value="axial">Axial (XY)</option>
+              <option value="sagittal">Sagittal (YZ)</option>
+            </select>
+          </div>
+          <div class="field-row"><label for="rotDeg">Fine Rot θ (°)</label><input id="rotDeg" type="number" step="0.2" min="-5" max="5" value="0" /></div>
+        </div>
+        <div class="param-grid-3">
+          <div class="field-row"><label for="shiftX">ΔX (mm)</label><input id="shiftX" type="number" step="0.5" min="-15" max="15" value="0" /></div>
+          <div class="field-row"><label for="shiftY">ΔY (mm)</label><input id="shiftY" type="number" step="0.5" min="-15" max="15" value="0" /></div>
+          <div class="field-row"><label for="shiftZ">ΔZ (mm)</label><input id="shiftZ" type="number" step="0.5" min="-15" max="15" value="0" /></div>
+        </div>
+        <label class="checkbox-row">
+          <input id="autoAlign" type="checkbox" />
+          <span>Auto-Align Setup Shift (±3 mm + TG-218 Before/After)</span>
+        </label>
+
+        <button type="button" class="btn-primary" id="runAnalysisBtn">Run Gamma &amp; DCI Analysis</button>
+        <div id="statusMessage" class="status-msg" aria-live="polite"></div>
+      </section>
+    </aside>
+
+    <!-- MAIN CLINICAL WORKBENCH -->
+    <main class="workbench">
+      <!-- KPI CARDS -->
+      <section class="kpi-strip" aria-label="Primary QA Metrics">
+        <div class="kpi-card" id="kpiGammaCard">
+          <div class="kpi-label">Gamma Passing Rate (<span id="kpiGammaCrit">3%/2 mm</span>)</div>
+          <div class="kpi-value" id="kpiGpr">—</div>
+          <div class="kpi-sub" id="kpiGammaSub">Load files or select a demo</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Stratified Gamma Tail (γ95 / γ99.9 / γmax)</div>
+          <div class="kpi-value kpi-value-sm" id="kpiGammaTail">—</div>
+          <div class="kpi-sub" id="kpiGammaEngine">Hot / Cold fail breakdown</div>
+        </div>
+        <div class="kpi-card" id="kpiDciCard">
+          <div class="kpi-label">DCI Pass Rate &amp; DCI95 (<span id="kpiDciCrit">δD=2.0%</span>)</div>
+          <div class="kpi-value" id="kpiDci">—</div>
+          <div class="kpi-sub" id="kpiDciSub">Low/Mid/High PR &amp; shells</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Concordance &amp; Dose Diff</div>
+          <div class="kpi-value kpi-value-sm" id="kpiConcordance">—</div>
+          <div class="kpi-sub" id="kpiDiffSub">Mean signed ΔD &amp; RMSE</div>
+        </div>
+      </section>
+
+      <!-- ACTION & VIEW NAVIGATION BAR -->
+      <div class="cockpit-nav-bar">
+        <div class="view-tabs" role="tablist">
+          <button type="button" class="vtab-btn active" data-view="viewSpatial">1. Spatial &amp; Signed Gamma</button>
+          <button type="button" class="vtab-btn" data-view="viewAnalytics">2. DCI, Tail &amp; DVH Analytics</button>
+          <button type="button" class="vtab-btn" data-view="viewTables">3. Multi-Criteria, RTPLAN &amp; ROIs</button>
+          <button type="button" class="vtab-btn" data-view="viewBatch">4. Batch QA Cohort</button>
+        </div>
+        <div class="export-btns">
+          <button type="button" class="btn-export" id="btnExportPdf" disabled>PDF Report</button>
+          <button type="button" class="btn-export" id="btnExportXlsx" disabled>Excel (.xlsx)</button>
+          <button type="button" class="btn-export" id="btnExportCsv" disabled>CSV</button>
+          <button type="button" class="btn-export" id="btnExportJson" disabled>JSON</button>
+        </div>
+      </div>
+
+      <!-- CONTEXT STRIP + WARNINGS + SHIFT TRANSPARENCY -->
+      <div class="meta-strip" id="caseMetaSummary">Ready — supports DICOM RTDOSE/RTPLAN/RTSTRUCT/RTIMAGE, IBA, PTW, Sun Nuclear, and ScandiDos Delta4.</div>
+      <div id="shiftAuditBanner" class="shift-banner hidden"></div>
+      <div id="warningBanner" class="warning-banner hidden" role="alert"></div>
+
+      <!-- 3D SLICE NAVIGATOR -->
+      <section class="panel slice-nav hidden" id="sliceNavBar" aria-label="3D Volume Slice Navigator">
+        <div class="slice-nav-row">
+          <div class="plane-toggle" role="group">
+            <button type="button" class="plane-btn active" data-plane="axial">Axial (XY)</button>
+            <button type="button" class="plane-btn" data-plane="coronal">Coronal (XZ)</button>
+            <button type="button" class="plane-btn" data-plane="sagittal">Sagittal (YZ)</button>
+          </div>
+          <div class="slice-slider-wrap">
+            <label for="sliceSlider">Slice <strong id="sliceIdxLabel">0 / 0</strong> (<span id="sliceCoordLabel">0.0 mm</span>)</label>
+            <input id="sliceSlider" type="range" min="0" max="0" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1: SPATIAL & SIGNED GAMMA COCKPIT ================= -->
+      <div class="view-pane active" id="viewSpatial">
+        <section class="panel">
+          <div class="map-toolbar">
+            <div class="toolbar-group">
+              <span class="tb-lbl">Gamma View:</span>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" id="btnSignedGamma" data-gmode="signed">Signed (+Hot/−Cold)</button>
+                <button type="button" class="seg-btn" id="btnUnsignedGamma" data-gmode="unsigned">Unsigned |γ|</button>
+              </div>
+            </div>
+            <div class="toolbar-group">
+              <span class="tb-lbl">Layout:</span>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" data-layout="quad">4-Panel Sync</button>
+                <button type="button" class="seg-btn" data-layout="fusion">Split-Curtain Fusion</button>
+              </div>
+            </div>
+            <label class="tb-check"><input type="checkbox" id="chkIsodose" checked /><span>Isodose Contours (30/50/80/95%)</span></label>
+            <div class="cursor-readout" id="cursorReadout">Hover/click for crosshair · Drag across any map for arbitrary line profile</div>
+          </div>
+
+          <!-- 4-PANEL SYNC VIEW -->
+          <div class="canvas-grid-4" id="quadGrid">
+            <div class="canvas-box">
+              <div class="canvas-title">Reference Dose (Gy)</div>
+              <canvas id="cvRef" width="340" height="340"></canvas>
+              <div class="colorbar-caption"><span>0 Gy</span><span class="cb-bar cb-viridis"></span><span id="cbDoseMax">2.0 Gy</span></div>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-title">Evaluated Dose (Gy)</div>
+              <canvas id="cvEval" width="340" height="340"></canvas>
+              <div class="colorbar-caption"><span>0 Gy</span><span class="cb-bar cb-viridis"></span><span id="cbEvalMax">2.0 Gy</span></div>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-title">Signed Dose Diff (% D_ref)</div>
+              <canvas id="cvDiff" width="340" height="340"></canvas>
+              <div class="colorbar-caption"><span>−5%</span><span class="cb-bar cb-coolwarm"></span><span>+5%</span></div>
+            </div>
+            <div class="canvas-box">
+              <div class="canvas-title" id="gammaMapTitle">Signed Gamma (±γ: +Hot / −Cold)</div>
+              <canvas id="cvGamma" width="340" height="340"></canvas>
+              <div class="colorbar-caption"><span id="cbGamMin">−2.0</span><span class="cb-bar cb-coolwarm" id="cbGamBar"></span><span id="cbGamMax">+2.0</span></div>
+            </div>
+          </div>
+
+          <!-- LARGE SPLIT-CURTAIN FUSION VIEW (Ref Left / Eval Right + Large Signed Gamma) -->
+          <div class="fusion-grid hidden" id="fusionGrid">
+            <div class="canvas-box">
+              <div class="fusion-hdr">
+                <span class="canvas-title">Split-Curtain Dose Fusion (Left: Ref · Right: Eval · Solid/Dashed Isodoses)</span>
+                <label class="curtain-lbl">Curtain <input type="range" id="curtainSlider" min="5" max="95" value="50" /></label>
+              </div>
+              <canvas id="cvFusion" width="460" height="460"></canvas>
+              <div class="colorbar-caption"><span>0 Gy</span><span class="cb-bar cb-viridis"></span><span id="cbFusionMax">2.0 Gy</span></div>
+            </div>
+            <div class="canvas-box">
+              <div class="fusion-hdr"><span class="canvas-title" id="gammaFusionTitle">High-Resolution Signed Gamma Map (±γ)</span></div>
+              <canvas id="cvGammaLarge" width="460" height="460"></canvas>
+              <div class="colorbar-caption"><span id="cbGamLMin">−2.0</span><span class="cb-bar cb-coolwarm" id="cbGamLBar"></span><span id="cbGamLMax">+2.0</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- INTERACTIVE LINE PROFILE + QUICK DCI CURVE -->
+        <section class="charts-grid-2">
+          <div class="panel">
+            <div class="panel-hdr panel-hdr-flex">
+              <h2>Interactive Line Profile (Crosshair or Drag-to-Draw Oblique)</h2>
+              <div class="seg-group">
+                <button type="button" class="prof-btn active" data-axis="h">Horizontal</button>
+                <button type="button" class="prof-btn" data-axis="v">Vertical</button>
+                <button type="button" class="prof-btn" data-axis="line" id="btnObliqueProf">Custom Line</button>
+              </div>
+            </div>
+            <canvas id="cvProfile" width="580" height="260" class="chart-canvas"></canvas>
+            <div class="chart-footnote" id="profileCoordNote">Solid blue: Reference (Gy) · Dashed orange: Evaluated (Gy) · Drag on any map to sample any diagonal profile!</div>
+          </div>
+          <div class="panel">
+            <div class="panel-hdr panel-hdr-flex">
+              <h2>Dose Congruency Index Curve — DCI(D, δD)</h2>
+              <label class="tb-check"><input type="checkbox" id="chkMultiDci" checked /><span>Overlay 1.0–3.0%</span></label>
+            </div>
+            <canvas id="cvDciQuick" width="580" height="260" class="chart-canvas"></canvas>
+            <div class="chart-footnote" id="dciAdvisoryNote">Red dashed line: DCI = 1.0 congruency limit. Amber dots: sparse shells (&lt;5 points).</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 2: DCI, TAIL & DVH ANALYTICS ================= -->
+      <div class="view-pane" id="viewAnalytics">
+        <section class="charts-grid-2">
+          <div class="panel">
+            <div class="panel-hdr"><h2>Continuous Gamma Distribution Histogram (γ_95 &amp; γ_99.9 Tail Markers)</h2></div>
+            <canvas id="cvGammaHist" width="580" height="290" class="chart-canvas"></canvas>
+            <div class="chart-footnote" id="histFootnote">Blue bars: passing points (γ ≤ 1.0) · Red bars: failing points (γ &gt; 1.0). Vertical markers show γ=1.0, γ95, and γ99.9.</div>
+          </div>
+          <div class="panel">
+            <div class="panel-hdr"><h2>Cumulative DVH / DAH Comparison (Reference Solid vs. Evaluated Dashed)</h2></div>
+            <canvas id="cvDvh" width="580" height="290" class="chart-canvas"></canvas>
+            <div class="chart-footnote" id="dvhFootnote">Displays Active-Region DVH/DAH plus per-structure PTV &amp; OAR curves when RTSTRUCT ROIs are loaded.</div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-hdr"><h2>Full-Width Multi-Tolerance DCI(D) Profile Across Dose Levels</h2></div>
+          <canvas id="cvDciFull" width="1180" height="280" class="chart-canvas"></canvas>
+          <div class="chart-footnote">Simultaneous comparison of δD = 1.0% (amber), 1.5% (teal), 2.0% primary (thick blue), and 3.0% (green). Shaded bands mark Low (10–30%) and High (&gt;70%) dose regimes.</div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 3: MULTI-CRITERIA, RTPLAN & RTSTRUCT ROIs ================= -->
+      <div class="view-pane" id="viewTables">
+        <section class="panel" id="roiSection">
+          <div class="panel-hdr panel-hdr-flex">
+            <h2>Anatomy-Aware Structure QA &amp; DVH Table (DICOM RTSTRUCT)</h2>
+            <span class="badge badge-model" id="roiCountBadge">0 ROIs</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="tblRois">
+              <thead>
+                <tr><th>Structure</th><th>Type</th><th>Vol (cc)</th><th>GPR (%)</th><th>γ95 / γ99.9</th><th>DCI-PR (%)</th><th>DCI95</th><th>Ref D95 / Dmean</th><th>ΔD95 (%)</th><th>ΔDmean (%)</th></tr>
+              </thead>
+              <tbody><tr><td colspan="10" class="empty-cell">Upload a DICOM RTSTRUCT file or click the "3D + ROI" demo to inspect per-structure PTV/OAR Gamma, DCI, and DVH.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="tables-grid-2">
+            <div>
+              <h3>Multi-Criterion Continuous Gamma Sweep</h3>
+              <div class="table-scroll">
+                <table class="data-table" id="tblMultiGamma">
+                  <thead>
+                    <tr><th>Criterion</th><th>GPR (%)</th><th>Mean γ</th><th>γ95</th><th>γ99.9</th><th>γmax</th><th>+Hot / −Cold %</th><th>ms</th></tr>
+                  </thead>
+                  <tbody><tr><td colspan="8" class="empty-cell">Run an analysis to populate metrics.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3>DCI Tolerance Sweep (δD = 0.5%–3.0%)</h3>
+              <div class="table-scroll">
+                <table class="data-table" id="tblMultiDci">
+                  <thead>
+                    <tr><th>δD</th><th>DCI-PR (%)</th><th>Low/Mid/High</th><th>Mean</th><th>DCI95</th><th>Low-Shell</th><th>+∞</th></tr>
+                  </thead>
+                  <tbody><tr><td colspan="7" class="empty-cell">Run an analysis to populate metrics.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-hdr"><h2>DICOM RTPLAN Beam / Arc Geometry &amp; Registration Summary</h2></div>
+          <div id="rtplanBox" class="plan-info-box">No DICOM RTPLAN loaded.</div>
+          <div class="table-scroll">
+            <table class="data-table" id="tblBeams">
+              <thead>
+                <tr><th>#</th><th>Beam Name</th><th>Tech</th><th>Energy</th><th>Gantry (°)</th><th>Coll (°)</th><th>CPs</th><th>MU</th><th>Dose (Gy)</th><th>MLC Pairs</th></tr>
+              </thead>
+              <tbody><tr><td colspan="10" class="empty-cell">No beam table loaded.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-hdr"><h2>Universal Multi-Vendor Support Matrix &amp; Scientific References</h2></div>
+          <div class="table-scroll">
+            <table class="data-table" id="tblFormats">
+              <thead><tr><th>Vendor / Ecosystem</th><th>Supported Clinical &amp; Research Formats</th><th>Extensions</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="refs-box">
+            <strong>Peer-Reviewed References:</strong>
+            Low et al. (<em>Med. Phys.</em> 1998;25:656–661) · Wendling et al. (<em>Med. Phys.</em> 2007;34:1647–1654) · AAPM TG-218 Miften et al. (<em>Med. Phys.</em> 2018;45:e53–e83) · Kuperman &amp; Altundal (<em>Med. Phys.</em> 2025;52:4804–4814).
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 4: BATCH QA COHORT RUNNER ================= -->
+      <div class="view-pane" id="viewBatch">
+        <section class="panel">
+          <div class="panel-hdr panel-hdr-flex">
+            <h2>Cohort Batch QA Audit (Multi-Vendor Traffic-Light Queue)</h2>
+            <button type="button" class="btn-primary btn-inline" id="btnRunBatchDemo">Run 4-Vendor Demo Cohort Now</button>
+          </div>
+          <p class="batch-hint">Evaluates multiple plans under the currently selected Clinical Protocol and DCI criteria. Click any row to load its full Spatial, Signed Gamma, and DCI cockpit.</p>
+          <div class="table-scroll">
+            <table class="data-table" id="tblBatch">
+              <thead>
+                <tr><th>Case ID</th><th>Dim</th><th>Vendor / Detector</th><th>GPR (%)</th><th>γ95 / γ99.9</th><th>+Hot / −Cold %</th><th>DCI-PR (%)</th><th>DCI95</th><th>Status</th><th>Concordance</th><th>ms</th></tr>
+              </thead>
+              <tbody><tr><td colspan="11" class="empty-cell">Click "Run 4-Vendor Demo Cohort Now" to benchmark IBA, Sun Nuclear, PTW, and 3D DICOM cases side-by-side.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
